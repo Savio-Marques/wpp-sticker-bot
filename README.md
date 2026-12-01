@@ -48,7 +48,7 @@ Veja [`.env.example`](.env.example).
 | `STICKER_AUTHOR` | Autor da figurinha | `WhatsApp Bot` |
 | `MAX_VIDEO_SECONDS` | Duração máxima de vídeos/GIFs | `15` |
 | `MAX_AUDIO_SECONDS` | Duração máxima do áudio (Imagem + Áudio) | `20` |
-| `MAX_ANIMATED_STICKER_KB` | Tamanho máximo de figurinhas animadas (KB) | `950` |
+| `MAX_ANIMATED_STICKER_KB` | Tamanho máximo de figurinhas animadas (KB) | `500` |
 | `MAX_INPUT_MB` | Tamanho máximo da mídia de entrada (MB) | `25` |
 | `MAX_CONCURRENT_JOBS` | Conversões simultâneas | `2` |
 | `MAX_QUEUE_SIZE` | Máximo de itens aguardando na fila | `20` |

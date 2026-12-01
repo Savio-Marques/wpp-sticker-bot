@@ -62,7 +62,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
     stickerAuthor: env.STICKER_AUTHOR?.trim() || 'WhatsApp Bot',
     maxVideoSeconds: parsePositiveInt(env.MAX_VIDEO_SECONDS, 15, 'MAX_VIDEO_SECONDS'),
     maxAudioSeconds: parsePositiveInt(env.MAX_AUDIO_SECONDS, 20, 'MAX_AUDIO_SECONDS'),
-    maxAnimatedStickerKb: parsePositiveInt(env.MAX_ANIMATED_STICKER_KB, 950, 'MAX_ANIMATED_STICKER_KB'),
+    maxAnimatedStickerKb: parsePositiveInt(env.MAX_ANIMATED_STICKER_KB, 500, 'MAX_ANIMATED_STICKER_KB'),
     maxInputMb: parsePositiveInt(env.MAX_INPUT_MB, 25, 'MAX_INPUT_MB'),
     maxConcurrentJobs: parsePositiveInt(env.MAX_CONCURRENT_JOBS, 2, 'MAX_CONCURRENT_JOBS'),
     maxQueueSize: parsePositiveInt(env.MAX_QUEUE_SIZE, 20, 'MAX_QUEUE_SIZE'),
