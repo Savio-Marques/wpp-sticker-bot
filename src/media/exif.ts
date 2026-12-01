@@ -35,13 +35,14 @@ export async function injectStickerExif(
   pack: string,
   author: string,
   animated: boolean,
+  maxBytes?: number,
 ): Promise<Buffer> {
   const img = new WebP.Image();
   await img.load(webpBuffer);
   img.exif = buildWhatsAppExif(pack, author);
   const result = await img.save(null);
 
-  const limit = animated ? STICKER_MAX_ANIMATED_BYTES : STICKER_MAX_STATIC_BYTES;
+  const limit = maxBytes ?? (animated ? STICKER_MAX_ANIMATED_BYTES : STICKER_MAX_STATIC_BYTES);
   if (result.length > limit) {
     throw new StickerTooLargeError(result.length, limit);
   }

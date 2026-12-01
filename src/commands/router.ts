@@ -265,17 +265,35 @@ export function createMessageRouter(deps: RouterDeps) {
               sock,
               logger,
             );
-            const { buffer: webp, durationSec } = await convertVideoToSticker(rawVideo, {
+            const videoRes = await convertVideoToSticker(rawVideo, {
               pack: config.stickerPack,
               author: config.stickerAuthor,
               maxDurationSec: config.maxVideoSeconds,
               ffmpegPath,
+              maxBytes: config.maxAnimatedStickerKb * 1024,
             });
+            logger.info(
+              {
+                remoteJid: chatJid,
+                mode: cmd.name,
+                sizeKb: videoRes.sizeKb,
+                durationSec: videoRes.durationSec,
+                fps: videoRes.fps,
+                intermediateSize: videoRes.intermediateSize,
+                maxKb: config.maxAnimatedStickerKb,
+              },
+              'Figurinha de vídeo gerada',
+            );
             const audio = await convertAudioToStickerOpus(rawVideo, {
-              maxDurationSec: durationSec,
+              maxDurationSec: videoRes.durationSec,
               ffmpegPath,
             });
-            return { webp, isAnimated: true, ogg: audio.buffer, seconds: audio.seconds };
+            return {
+              webp: videoRes.buffer,
+              isAnimated: true,
+              ogg: audio.buffer,
+              seconds: audio.seconds,
+            };
           }
 
           const [rawImage, rawAudio] = await Promise.all([
@@ -332,13 +350,26 @@ export function createMessageRouter(deps: RouterDeps) {
           });
         }
 
-        const { buffer } = await convertVideoToSticker(rawMedia, {
+        const videoRes = await convertVideoToSticker(rawMedia, {
           pack: config.stickerPack,
           author: config.stickerAuthor,
           maxDurationSec: config.maxVideoSeconds,
           ffmpegPath,
+          maxBytes: config.maxAnimatedStickerKb * 1024,
         });
-        return buffer;
+        logger.info(
+          {
+            remoteJid: chatJid,
+            mode: cmd.name,
+            sizeKb: videoRes.sizeKb,
+            durationSec: videoRes.durationSec,
+            fps: videoRes.fps,
+            intermediateSize: videoRes.intermediateSize,
+            maxKb: config.maxAnimatedStickerKb,
+          },
+          'Figurinha de vídeo gerada',
+        );
+        return videoRes.buffer;
       });
 
       await sendTracked(sock, remoteJid, { sticker: stickerBuffer }, msg);

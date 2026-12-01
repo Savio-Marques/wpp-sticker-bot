@@ -7,12 +7,14 @@ import { injectStickerExif, StickerTooLargeError, STICKER_MAX_ANIMATED_BYTES } f
 
 const execFileAsync = promisify(execFile);
 
-const MAX_PRE_EXIF_BYTES = STICKER_MAX_ANIMATED_BYTES - 1024;
 const FFMPEG_TIMEOUT_MS = 45_000;
 
 export interface VideoStickerResult {
   buffer: Buffer;
   durationSec: number;
+  sizeKb: number;
+  fps: number;
+  intermediateSize: number;
 }
 
 interface CompressionProfile {
@@ -43,8 +45,17 @@ function buildVideoFilter(profile: CompressionProfile): string {
 
 export async function convertVideoToSticker(
   input: Buffer,
-  opts: { pack: string; author: string; maxDurationSec: number; ffmpegPath: string },
+  opts: {
+    pack: string;
+    author: string;
+    maxDurationSec: number;
+    ffmpegPath: string;
+    maxBytes?: number;
+  },
 ): Promise<VideoStickerResult> {
+  const limitBytes = opts.maxBytes ?? STICKER_MAX_ANIMATED_BYTES;
+  const maxPreExifBytes = Math.max(1024, limitBytes - 1024);
+
   const tmpDir = await fs.mkdtemp(path.join(os.tmpdir(), 'wpp-sticker-'));
   const inputPath = path.join(tmpDir, 'input.mp4');
   const outputPath = path.join(tmpDir, 'output.webp');
@@ -91,10 +102,16 @@ export async function convertVideoToSticker(
       const webpBuf = await fs.readFile(outputPath);
       lastSize = webpBuf.length;
 
-      if (webpBuf.length <= MAX_PRE_EXIF_BYTES) {
+      if (webpBuf.length <= maxPreExifBytes) {
         try {
-          const buffer = await injectStickerExif(webpBuf, opts.pack, opts.author, true);
-          return { buffer, durationSec: profile.duration };
+          const buffer = await injectStickerExif(webpBuf, opts.pack, opts.author, true, limitBytes);
+          return {
+            buffer,
+            durationSec: profile.duration,
+            sizeKb: Math.ceil(buffer.length / 1024),
+            fps: profile.fps,
+            intermediateSize: profile.intermediateSize,
+          };
         } catch (error) {
           if (error instanceof StickerTooLargeError) {
             continue;
@@ -103,14 +120,14 @@ export async function convertVideoToSticker(
         }
       }
 
-      if (i === 0 && webpBuf.length > 900 * 1024) {
+      if (i === 0 && webpBuf.length > limitBytes * 1.8) {
         i += 1;
-      } else if (i === 2 && webpBuf.length > 750 * 1024) {
+      } else if (i === 2 && webpBuf.length > limitBytes * 1.5) {
         i += 1;
       }
     }
 
-    throw new StickerTooLargeError(lastSize, STICKER_MAX_ANIMATED_BYTES);
+    throw new StickerTooLargeError(lastSize, limitBytes);
   } finally {
     await fs.rm(tmpDir, { recursive: true, force: true });
   }
