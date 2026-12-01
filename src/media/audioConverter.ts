@@ -65,6 +65,8 @@ export async function convertAudioToStickerOpus(
             '-vn',
             '-map',
             '0:a:0',
+            '-af',
+            'asetpts=PTS-STARTPTS',
             '-c:a',
             'libopus',
             '-ac',

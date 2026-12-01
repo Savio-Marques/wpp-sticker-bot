@@ -265,18 +265,16 @@ export function createMessageRouter(deps: RouterDeps) {
               sock,
               logger,
             );
-            const [webp, audio] = await Promise.all([
-              convertVideoToSticker(rawVideo, {
-                pack: config.stickerPack,
-                author: config.stickerAuthor,
-                maxDurationSec: config.maxVideoSeconds,
-                ffmpegPath,
-              }),
-              convertAudioToStickerOpus(rawVideo, {
-                maxDurationSec: config.maxVideoSeconds,
-                ffmpegPath,
-              }),
-            ]);
+            const { buffer: webp, durationSec } = await convertVideoToSticker(rawVideo, {
+              pack: config.stickerPack,
+              author: config.stickerAuthor,
+              maxDurationSec: config.maxVideoSeconds,
+              ffmpegPath,
+            });
+            const audio = await convertAudioToStickerOpus(rawVideo, {
+              maxDurationSec: durationSec,
+              ffmpegPath,
+            });
             return { webp, isAnimated: true, ogg: audio.buffer, seconds: audio.seconds };
           }
 
@@ -334,12 +332,13 @@ export function createMessageRouter(deps: RouterDeps) {
           });
         }
 
-        return convertVideoToSticker(rawMedia, {
+        const { buffer } = await convertVideoToSticker(rawMedia, {
           pack: config.stickerPack,
           author: config.stickerAuthor,
           maxDurationSec: config.maxVideoSeconds,
           ffmpegPath,
         });
+        return buffer;
       });
 
       await sendTracked(sock, remoteJid, { sticker: stickerBuffer }, msg);

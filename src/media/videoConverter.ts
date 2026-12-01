@@ -10,25 +10,40 @@ const execFileAsync = promisify(execFile);
 const MAX_PRE_EXIF_BYTES = 490 * 1024;
 const FFMPEG_TIMEOUT_MS = 30_000;
 
+export interface VideoStickerResult {
+  buffer: Buffer;
+  durationSec: number;
+}
+
 interface CompressionProfile {
   fps: number;
   quality: number;
+  intermediateSize: number;
   duration: number;
 }
 
 function buildProfiles(maxDurationSec: number): CompressionProfile[] {
   return [
-    { fps: 15, quality: 65, duration: maxDurationSec },
-    { fps: 12, quality: 50, duration: maxDurationSec },
-    { fps: 10, quality: 35, duration: Math.min(maxDurationSec, 6) },
-    { fps: 8, quality: 25, duration: Math.min(maxDurationSec, 5) },
+    { fps: 15, quality: 60, intermediateSize: 512, duration: maxDurationSec },
+    { fps: 14, quality: 45, intermediateSize: 512, duration: maxDurationSec },
+    { fps: 12, quality: 35, intermediateSize: 384, duration: maxDurationSec },
+    { fps: 12, quality: 25, intermediateSize: 320, duration: maxDurationSec },
+    { fps: 10, quality: 22, intermediateSize: 256, duration: Math.min(maxDurationSec, 7) },
   ];
+}
+
+function buildVideoFilter(profile: CompressionProfile): string {
+  const base = `setpts=PTS-STARTPTS,fps=${profile.fps},crop=min(iw\\,ih):min(iw\\,ih)`;
+  if (profile.intermediateSize >= 512) {
+    return `${base},scale=512:512:flags=lanczos`;
+  }
+  return `${base},scale=${profile.intermediateSize}:${profile.intermediateSize}:flags=lanczos,scale=512:512:flags=bilinear`;
 }
 
 export async function convertVideoToSticker(
   input: Buffer,
   opts: { pack: string; author: string; maxDurationSec: number; ffmpegPath: string },
-): Promise<Buffer> {
+): Promise<VideoStickerResult> {
   const tmpDir = await fs.mkdtemp(path.join(os.tmpdir(), 'wpp-sticker-'));
   const inputPath = path.join(tmpDir, 'input.mp4');
   const outputPath = path.join(tmpDir, 'output.webp');
@@ -40,7 +55,7 @@ export async function convertVideoToSticker(
     let lastSize = 0;
 
     for (const profile of profiles) {
-      const vf = `crop=min(iw\\,ih):min(iw\\,ih),scale=512:512:flags=lanczos,fps=${profile.fps}`;
+      const vf = buildVideoFilter(profile);
       await execFileAsync(
         opts.ffmpegPath,
         [
@@ -52,16 +67,16 @@ export async function convertVideoToSticker(
           '-vf',
           vf,
           '-vcodec',
-          'libwebp',
+          'libwebp_anim',
           '-loop',
           '0',
           '-preset',
           'default',
           '-an',
-          '-vsync',
-          '0',
+          '-fps_mode',
+          'cfr',
           '-compression_level',
-          '6',
+          '4',
           '-q:v',
           String(profile.quality),
           '-threads',
@@ -75,7 +90,8 @@ export async function convertVideoToSticker(
       lastSize = webpBuf.length;
 
       if (webpBuf.length <= MAX_PRE_EXIF_BYTES) {
-        return await injectStickerExif(webpBuf, opts.pack, opts.author, true);
+        const buffer = await injectStickerExif(webpBuf, opts.pack, opts.author, true);
+        return { buffer, durationSec: profile.duration };
       }
     }
 
