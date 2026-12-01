@@ -1,16 +1,50 @@
 import makeWASocket, {
   DisconnectReason,
   fetchLatestBaileysVersion,
+  fetchLatestWaWebVersion,
+  isJidNewsletter,
+  isJidStatusBroadcast,
   useMultiFileAuthState,
-  type WAMessage,
+  type BinaryNode,
   type MessageUpsertType,
+  type WAMessage,
   type WASocket,
+  type WAVersion,
 } from '@whiskeysockets/baileys';
 import { Boom } from '@hapi/boom';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import type { Logger } from 'pino';
 import qrcode from 'qrcode-terminal';
+
+export interface StatusAckTarget {
+  ws: { on(event: string, listener: (node: BinaryNode) => void): unknown };
+  sendMessageAck: (node: BinaryNode, errorCode?: number) => Promise<void>;
+}
+
+export function registerStatusAckHandler(
+  sock: StatusAckTarget,
+  logger: Pick<Logger, 'debug' | 'warn'>,
+): void {
+  sock.ws.on('CB:status', async (node: BinaryNode) => {
+    try {
+      await sock.sendMessageAck(node);
+      logger.debug({ id: node?.attrs?.id }, 'ACK de stanza <status> enviado');
+    } catch (error) {
+      logger.warn({ err: error, id: node?.attrs?.id }, 'Falha ao enviar ACK de status');
+    }
+  });
+}
+
+async function resolveWaVersion(logger: Logger): Promise<WAVersion> {
+  const web = await fetchLatestWaWebVersion();
+  if (web.isLatest && web.version) {
+    return web.version;
+  }
+  logger.debug({ err: web.error }, 'Fallback para fetchLatestBaileysVersion');
+  const fallback = await fetchLatestBaileysVersion();
+  return fallback.version;
+}
 
 export interface WhatsAppClientOptions {
   dataDir: string;
@@ -61,11 +95,20 @@ export class WhatsAppClient {
   private async connect(): Promise<void> {
     if (this.stopped) return;
 
+    if (this.sock) {
+      try {
+        this.sock.end(undefined);
+      } catch {
+        // ignore stale socket close errors
+      }
+      this.sock = null;
+    }
+
     const authDir = path.join(this.opts.dataDir, 'auth');
     await fs.mkdir(authDir, { recursive: true });
 
     const { state, saveCreds } = await useMultiFileAuthState(authDir);
-    const { version } = await fetchLatestBaileysVersion();
+    const version = await resolveWaVersion(this.opts.logger);
     const baileysLogger = this.opts.logger.child({ module: 'baileys' }, { level: 'warn' });
 
     const sock = makeWASocket({
@@ -75,10 +118,13 @@ export class WhatsAppClient {
       printQRInTerminal: false,
       markOnlineOnConnect: false,
       syncFullHistory: false,
+      shouldIgnoreJid: (jid) => Boolean(isJidStatusBroadcast(jid) || isJidNewsletter(jid)),
     });
 
     this.sock = sock;
     this.pairingCodeRequested = false;
+
+    registerStatusAckHandler(sock, this.opts.logger);
 
     sock.ev.on('creds.update', saveCreds);
 
@@ -109,7 +155,7 @@ export class WhatsAppClient {
       if (connection === 'open') {
         this.connected = true;
         this.reconnectDelayMs = 2000;
-        this.opts.logger.info({ user: sock.user?.id }, 'Conectado ao WhatsApp com sucesso');
+        this.opts.logger.info({ user: sock.user?.id, version }, 'Conectado ao WhatsApp com sucesso');
       }
 
       if (connection === 'close') {

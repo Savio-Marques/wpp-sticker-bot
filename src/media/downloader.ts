@@ -39,6 +39,7 @@ export function unwrapMessage(content: WAMessageContent | null | undefined): WAM
   let current = normalizeMessageContent(content);
   for (let i = 0; i < 4 && current; i += 1) {
     const next =
+      current.deviceSentMessage?.message ??
       current.ephemeralMessage?.message ??
       current.viewOnceMessage?.message ??
       current.viewOnceMessageV2?.message ??

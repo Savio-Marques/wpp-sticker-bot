@@ -177,21 +177,35 @@ export function createMessageRouter(deps: RouterDeps) {
     const fromMe = msg.key.fromMe === true;
     if (!fromMe && upsertType !== 'notify') return;
     if (fromMe && upsertType !== 'notify' && upsertType !== 'append') return;
-    if (!isFreshMessage(msg)) return;
+    if (!isFreshMessage(msg)) {
+      logger.debug({ msgId: msg.key.id, remoteJid: chatJid, fromMe }, 'Mensagem antiga ignorada');
+      return;
+    }
 
     const text = extractMessageText(msg);
     const cmd = parseCommand(text);
     if (!cmd) return;
 
     const accessCtx = getAccessContext(msg);
+    const authorized = whitelist.isAuthorized(accessCtx);
+    logger.info(
+      { cmd: cmd.name, remoteJid: chatJid, fromMe, authorized },
+      'Comando recebido',
+    );
 
     if (cmd.name === 'allow' || cmd.name === 'deny' || cmd.name === 'list') {
-      if (!whitelist.isOwner(accessCtx)) return;
+      if (!whitelist.isOwner(accessCtx)) {
+        logger.info({ cmd: cmd.name, remoteJid: chatJid, fromMe }, 'Comando admin ignorado: não é dono');
+        return;
+      }
       await handleAdminCommand(sock, msg, remoteJid, cmd);
       return;
     }
 
-    if (!whitelist.isAuthorized(accessCtx)) return;
+    if (!authorized) {
+      logger.info({ cmd: cmd.name, remoteJid: chatJid, fromMe }, 'Comando ignorado: fora da whitelist');
+      return;
+    }
 
     if (cmd.name === 'help') {
       await sendTracked(sock, remoteJid, { text: HELP_TEXT }, msg);
