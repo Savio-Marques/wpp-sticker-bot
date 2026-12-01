@@ -8,7 +8,7 @@ const execFileAsync = promisify(execFile);
 
 export const STICKER_MAX_AUDIO_BYTES = 900 * 1024;
 const FFMPEG_TIMEOUT_MS = 30_000;
-const BITRATE_STEPS = ['32k', '20k'] as const;
+const BITRATE_STEPS = ['48k', '32k', '20k'] as const;
 
 export class NoAudioTrackError extends Error {
   constructor() {
@@ -76,7 +76,7 @@ export async function convertAudioToStickerOpus(
             '-b:a',
             bitrate,
             '-application',
-            'voip',
+            'audio',
             '-f',
             'ogg',
             outputPath,

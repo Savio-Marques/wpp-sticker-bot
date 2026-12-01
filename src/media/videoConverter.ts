@@ -26,11 +26,12 @@ interface CompressionProfile {
 
 function buildProfiles(maxDurationSec: number): CompressionProfile[] {
   return [
-    { fps: 15, quality: 60, intermediateSize: 512, duration: maxDurationSec },
-    { fps: 12, quality: 42, intermediateSize: 384, duration: maxDurationSec },
-    { fps: 12, quality: 28, intermediateSize: 320, duration: maxDurationSec },
-    { fps: 10, quality: 20, intermediateSize: 256, duration: maxDurationSec },
-    { fps: 8, quality: 14, intermediateSize: 224, duration: maxDurationSec },
+    { fps: 20, quality: 70, intermediateSize: 512, duration: maxDurationSec },
+    { fps: 15, quality: 58, intermediateSize: 512, duration: maxDurationSec },
+    { fps: 15, quality: 42, intermediateSize: 384, duration: maxDurationSec },
+    { fps: 12, quality: 32, intermediateSize: 320, duration: maxDurationSec },
+    { fps: 10, quality: 22, intermediateSize: 256, duration: maxDurationSec },
+    { fps: 8, quality: 15, intermediateSize: 224, duration: maxDurationSec },
     { fps: 8, quality: 12, intermediateSize: 192, duration: Math.min(maxDurationSec, 10) },
   ];
 }
@@ -120,10 +121,14 @@ export async function convertVideoToSticker(
         }
       }
 
-      if (i === 0 && webpBuf.length > limitBytes * 1.8) {
-        i += 1;
-      } else if (i === 2 && webpBuf.length > limitBytes * 1.5) {
-        i += 1;
+      if (i === 0) {
+        if (webpBuf.length > limitBytes * 3.2) {
+          i = 2;
+        } else if (webpBuf.length > limitBytes * 2.1) {
+          i = 1;
+        }
+      } else if (i === 2 && webpBuf.length > limitBytes * 1.75) {
+        i = 3;
       }
     }
 

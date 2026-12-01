@@ -107,4 +107,42 @@ describe('convertVideoToSticker', () => {
     },
     45_000,
   );
+
+  it(
+    'achieves higher quality/FPS on 14s moving video when maxBytes=950 KB',
+    async () => {
+      const ffmpegPath = await resolveFfmpegPath();
+      const tmpDir = await fs.mkdtemp(path.join(os.tmpdir(), 'wpp-vid950-test-'));
+      const videoPath = path.join(tmpDir, 'moving-950.mp4');
+
+      try {
+        await execFileAsync(ffmpegPath, [
+          '-y',
+          '-f',
+          'lavfi',
+          '-i',
+          'testsrc2=duration=14:size=720x1280:rate=30',
+          '-pix_fmt',
+          'yuv420p',
+          videoPath,
+        ]);
+
+        const inputVideo = await fs.readFile(videoPath);
+        const res = await convertVideoToSticker(inputVideo, {
+          pack: 'HQ Pack',
+          author: 'HQ Author',
+          maxDurationSec: 15,
+          ffmpegPath,
+          maxBytes: 950 * 1024,
+        });
+
+        expect(res.sizeKb).toBeLessThanOrEqual(950);
+        expect(res.durationSec).toBe(15);
+        expect(res.fps).toBeGreaterThanOrEqual(10);
+      } finally {
+        await fs.rm(tmpDir, { recursive: true, force: true });
+      }
+    },
+    45_000,
+  );
 });
