@@ -8,7 +8,7 @@ import { injectStickerExif, StickerTooLargeError, STICKER_MAX_ANIMATED_BYTES } f
 const execFileAsync = promisify(execFile);
 
 const MAX_PRE_EXIF_BYTES = STICKER_MAX_ANIMATED_BYTES - 1024;
-const FFMPEG_TIMEOUT_MS = 30_000;
+const FFMPEG_TIMEOUT_MS = 45_000;
 
 export interface VideoStickerResult {
   buffer: Buffer;
@@ -25,11 +25,11 @@ interface CompressionProfile {
 function buildProfiles(maxDurationSec: number): CompressionProfile[] {
   return [
     { fps: 15, quality: 60, intermediateSize: 512, duration: maxDurationSec },
-    { fps: 14, quality: 45, intermediateSize: 512, duration: maxDurationSec },
-    { fps: 12, quality: 35, intermediateSize: 384, duration: maxDurationSec },
-    { fps: 12, quality: 25, intermediateSize: 320, duration: maxDurationSec },
-    { fps: 10, quality: 22, intermediateSize: 256, duration: Math.min(maxDurationSec, 7) },
-    { fps: 8, quality: 16, intermediateSize: 224, duration: Math.min(maxDurationSec, 6) },
+    { fps: 12, quality: 42, intermediateSize: 384, duration: maxDurationSec },
+    { fps: 12, quality: 28, intermediateSize: 320, duration: maxDurationSec },
+    { fps: 10, quality: 20, intermediateSize: 256, duration: maxDurationSec },
+    { fps: 8, quality: 14, intermediateSize: 224, duration: maxDurationSec },
+    { fps: 8, quality: 12, intermediateSize: 192, duration: Math.min(maxDurationSec, 10) },
   ];
 }
 
@@ -103,7 +103,9 @@ export async function convertVideoToSticker(
         }
       }
 
-      if (i === 0 && webpBuf.length > 800 * 1024) {
+      if (i === 0 && webpBuf.length > 900 * 1024) {
+        i += 1;
+      } else if (i === 2 && webpBuf.length > 750 * 1024) {
         i += 1;
       }
     }

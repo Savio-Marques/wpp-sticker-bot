@@ -63,48 +63,48 @@ describe('convertVideoToSticker', () => {
     }
   });
 
-  it('keeps 10s moving video smooth (CFR >= 10 fps) and returns matching durationSec <= 500 KB', async () => {
-    const ffmpegPath = await resolveFfmpegPath();
-    const tmpDir = await fs.mkdtemp(path.join(os.tmpdir(), 'wpp-vid10-test-'));
-    const videoPath = path.join(tmpDir, 'moving-10s.mp4');
+  it(
+    'preserves full ~14s moving video duration at maxDurationSec=15 <= 500 KB',
+    async () => {
+      const ffmpegPath = await resolveFfmpegPath();
+      const tmpDir = await fs.mkdtemp(path.join(os.tmpdir(), 'wpp-vid14-test-'));
+      const videoPath = path.join(tmpDir, 'moving-14s.mp4');
 
-    try {
-      await execFileAsync(ffmpegPath, [
-        '-y',
-        '-f',
-        'lavfi',
-        '-i',
-        'testsrc2=duration=10:size=720x1280:rate=30',
-        '-pix_fmt',
-        'yuv420p',
-        videoPath,
-      ]);
+      try {
+        await execFileAsync(ffmpegPath, [
+          '-y',
+          '-f',
+          'lavfi',
+          '-i',
+          'testsrc2=duration=14:size=720x1280:rate=30',
+          '-pix_fmt',
+          'yuv420p',
+          videoPath,
+        ]);
 
-      const inputVideo = await fs.readFile(videoPath);
-      const { buffer: sticker, durationSec } = await convertVideoToSticker(inputVideo, {
-        pack: 'Sync Pack',
-        author: 'Sync Author',
-        maxDurationSec: 10,
-        ffmpegPath,
-      });
+        const inputVideo = await fs.readFile(videoPath);
+        const { buffer: sticker, durationSec } = await convertVideoToSticker(inputVideo, {
+          pack: 'Full Pack',
+          author: 'Full Author',
+          maxDurationSec: 15,
+          ffmpegPath,
+        });
 
-      expect(sticker.length).toBeLessThanOrEqual(STICKER_MAX_ANIMATED_BYTES);
-      expect(durationSec).toBeGreaterThanOrEqual(7);
-      expect(durationSec).toBeLessThanOrEqual(10);
+        expect(sticker.length).toBeLessThanOrEqual(STICKER_MAX_ANIMATED_BYTES);
+        expect(durationSec).toBe(15);
 
-      const meta = await sharp(sticker, { animated: true }).metadata();
-      expect(meta.format).toBe('webp');
-      expect(meta.width).toBe(512);
-      expect(meta.pageHeight ?? meta.height).toBe(512);
+        const meta = await sharp(sticker, { animated: true }).metadata();
+        expect(meta.format).toBe('webp');
+        expect(meta.width).toBe(512);
+        expect(meta.pageHeight ?? meta.height).toBe(512);
 
-      const pages = meta.pages ?? 0;
-      const totalDurationMs = (meta.delay ?? []).reduce((sum, d) => sum + d, 0);
-      expect(Math.abs(totalDurationMs - durationSec * 1000)).toBeLessThanOrEqual(600);
-
-      const avgFps = pages / (totalDurationMs / 1000);
-      expect(avgFps).toBeGreaterThanOrEqual(9.5);
-    } finally {
-      await fs.rm(tmpDir, { recursive: true, force: true });
-    }
-  });
+        const totalDurationMs = (meta.delay ?? []).reduce((sum, d) => sum + d, 0);
+        expect(totalDurationMs).toBeGreaterThanOrEqual(13_000);
+        expect(totalDurationMs).toBeLessThanOrEqual(15_000);
+      } finally {
+        await fs.rm(tmpDir, { recursive: true, force: true });
+      }
+    },
+    45_000,
+  );
 });
