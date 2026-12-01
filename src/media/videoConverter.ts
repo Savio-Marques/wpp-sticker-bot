@@ -7,7 +7,7 @@ import { injectStickerExif, StickerTooLargeError, STICKER_MAX_ANIMATED_BYTES } f
 
 const execFileAsync = promisify(execFile);
 
-const MAX_PRE_EXIF_BYTES = 490 * 1024;
+const MAX_PRE_EXIF_BYTES = STICKER_MAX_ANIMATED_BYTES - 1024;
 const FFMPEG_TIMEOUT_MS = 30_000;
 
 export interface VideoStickerResult {
@@ -29,6 +29,7 @@ function buildProfiles(maxDurationSec: number): CompressionProfile[] {
     { fps: 12, quality: 35, intermediateSize: 384, duration: maxDurationSec },
     { fps: 12, quality: 25, intermediateSize: 320, duration: maxDurationSec },
     { fps: 10, quality: 22, intermediateSize: 256, duration: Math.min(maxDurationSec, 7) },
+    { fps: 8, quality: 16, intermediateSize: 224, duration: Math.min(maxDurationSec, 6) },
   ];
 }
 
@@ -54,7 +55,8 @@ export async function convertVideoToSticker(
     const profiles = buildProfiles(opts.maxDurationSec);
     let lastSize = 0;
 
-    for (const profile of profiles) {
+    for (let i = 0; i < profiles.length; i += 1) {
+      const profile = profiles[i];
       const vf = buildVideoFilter(profile);
       await execFileAsync(
         opts.ffmpegPath,
@@ -90,8 +92,19 @@ export async function convertVideoToSticker(
       lastSize = webpBuf.length;
 
       if (webpBuf.length <= MAX_PRE_EXIF_BYTES) {
-        const buffer = await injectStickerExif(webpBuf, opts.pack, opts.author, true);
-        return { buffer, durationSec: profile.duration };
+        try {
+          const buffer = await injectStickerExif(webpBuf, opts.pack, opts.author, true);
+          return { buffer, durationSec: profile.duration };
+        } catch (error) {
+          if (error instanceof StickerTooLargeError) {
+            continue;
+          }
+          throw error;
+        }
+      }
+
+      if (i === 0 && webpBuf.length > 800 * 1024) {
+        i += 1;
       }
     }
 
